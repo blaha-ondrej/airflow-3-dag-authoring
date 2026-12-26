@@ -1,0 +1,505 @@
+{
+ "domain": "T3",
+ "title": "Dynamic task mapping and dynamic Dags",
+ "weight": 20,
+ "questions": [
+  {
+   "id": "T3-Q01",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "How many mapped instances of `add` run?\n```python\n@task\ndef add(x, y):\n    return x + y\n\nadd.expand(x=[2, 4, 8], y=[5, 10])\n```",
+   "options": [
+    "6",
+    "2",
+    "3",
+    "5"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Several arguments in `expand` give the cross product: 3 × 2 = 6. Pairs would come from `zip` or `expand_kwargs`. Lengths are never added.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q02",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "How many mapped instances of `f` run?\n```python\nf.partial(z=100).expand_kwargs([{\"x\": 1, \"y\": 2}, {\"x\": 3, \"y\": 4}, {\"x\": 5, \"y\": 6}])\n```",
+   "options": [
+    "6",
+    "8",
+    "3",
+    "9"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "`expand_kwargs` creates one instance for each dictionary, with no cross product. `partial` adds a constant to each and creates no instances.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q03",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "`a` returns `[1, 2, 3]` and `b` returns `[\"x\", \"y\"]`. How many instances does this create?\n```python\nf.expand(pair=a().zip(b()))\n```",
+   "options": [
+    "6",
+    "3",
+    "2",
+    "5"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "`zip` stops at the shorter input, like Python's `zip`. With `fillvalue=...` it would be 3. 5 is the result of `concat`, and 6 is a cross product with two arguments.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q04",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "`a` returns 3 items and `b` returns 2 items. How many instances does `f.expand(x=a().concat(b()))` create?",
+   "options": [
+    "6",
+    "3",
+    "2",
+    "5"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "`concat` puts the items one after another: 3 + 2. A cross product needs two arguments, and `zip` would give 2 (or 3 with `fillvalue`).",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q05",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "What does `show` receive?\n```python\n@task\ndef show(item):\n    print(item)\n\nshow.expand(item={\"a\": 1, \"b\": 2})\n```",
+   "options": [
+    "Two instances, each with a `(key, value)` tuple",
+    "Two instances, each with a value only",
+    "Two instances, each with a key only",
+    "One instance with the whole dictionary"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Mapping over a dictionary iterates its items, so each instance gets a pair such as `('a', 1)`. One instance with the full dictionary would be a normal call.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q06",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "An upstream task returns `[]` and the mapped task `process` expands over it. `report` is downstream with the default trigger rule. What are the states?",
+   "options": [
+    "`process` skipped, `report` success",
+    "`process` skipped, `report` skipped",
+    "`process` failed, `report` upstream_failed",
+    "`process` success, `report` success"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "No input means no instances, and the task is marked as skipped. `all_success` then skips `report` too. Nothing fails. To run `report` anyway set `trigger_rule=\"none_failed\"`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q07",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "A task returns a list of 2000 items for mapping. All settings are default. What happens?",
+   "options": [
+    "The mapped task runs 2000 instances in two groups",
+    "The task that returns the list fails",
+    "Only the first 1024 items are mapped",
+    "The mapped task is skipped"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "`max_map_length` is 1024 and is checked when the list is pushed, so the upstream task fails and the mapped task becomes `upstream_failed`. Airflow never cuts or splits the list by itself.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q08",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "What happens when this file is parsed?\n```python\n@task\ndef add(x):\n    return x + 1\n\nadd.expand([1, 2, 3])\n```",
+   "options": [
+    "`TypeError`, because `expand` takes keyword arguments only",
+    "One instance runs with the whole list",
+    "`ValueError`, because the list must come from a task",
+    "Three instances run, one for each item"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The correct form is `add.expand(x=[1, 2, 3])`. Literal lists are allowed; the missing keyword is the only problem.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q09",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "Which line creates three instances of a BashOperator with two retries each?",
+   "options": [
+    "`BashOperator(task_id=\"b\", retries=2).expand(bash_command=cmds)`",
+    "`BashOperator.partial(bash_command=cmds).expand(task_id=\"b\", retries=2)`",
+    "`BashOperator.expand(task_id=\"b\", retries=2, bash_command=cmds)`",
+    "`BashOperator.partial(task_id=\"b\", retries=2).expand(bash_command=cmds)`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Constant settings, `task_id` included, go to `partial` on the class and the varying argument goes to `expand`. A finished operator object has no `expand`, the class has no direct `expand` with settings, and `task_id` cannot be mapped.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q10",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "`src` returns `[1, 2, 3]`. How many instances of `use` run its code, and what do they receive?\n```python\ndef pick(i):\n    return i * 10 if i != 2 else None\n\nuse.expand(v=src().map(pick))\n```",
+   "options": [
+    "3 instances: 10, 20 and 30",
+    "3 instances: 10, None and 30",
+    "1 instance with the list `[10, None, 30]`",
+    "2 instances: 10 and 30"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "`None` from a `.map()` function is an ordinary value, so the second instance runs with `None`. To drop an item raise `AirflowSkipException` in the function; that instance is then skipped.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q11",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "`first` runs 3 mapped instances and one of them returns `None`. How many instances of `second` are created?\n```python\nsecond.expand(v=first.expand(n=[1, 2, 3]))\n```",
+   "options": [
+    "1",
+    "2",
+    "0",
+    "3"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "A mapped task instance that returns `None` stores no XCom, so it is left out of the next mapping. This differs from `.map()`, where `None` is passed on.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q12",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "Which function can you pass to `.map()` on a task result?",
+   "options": [
+    "A `@task` function with one argument",
+    "A normal Python function with one positional argument",
+    "A function with the parameters `context` and `value`",
+    "A `@task_group` function with one argument"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "`.map()` takes a plain function that is called with each item. A `@task` raises `ValueError`. The function is not a task and gets no context.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q13",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "Where does the function passed to `.map()` run?",
+   "options": [
+    "In the downstream mapped task, before its own code",
+    "In the Dag processor while the file is parsed",
+    "In the upstream task, right after it returns",
+    "In a hidden task between the two tasks"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The transformation is lazy and belongs to the consumer. It does not appear in the UI as a task, so its errors appear in the downstream task's log. At parse time the data does not exist yet.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q14",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "One of three mapped instances fails. What happens to the other two and to a downstream task with the default rule?",
+   "options": [
+    "They are stopped; the downstream task is skipped",
+    "They are stopped; the downstream task is `upstream_failed`",
+    "They finish; the downstream task runs with two values",
+    "They finish; the downstream task is `upstream_failed`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Mapped instances are independent. `all_success` needs all of them, so the next task cannot run. With `all_done` it would run with two values. Stopping the others needs `fail_fast=True` on the Dag.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q15",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "What is the result of parsing this?\n```python\n@task(trigger_rule=\"always\")\ndef work(x):\n    ...\n\nwork.expand(x=make_list())\n```",
+   "options": [
+    "The Dag loads, and `work` runs once with an empty list",
+    "`ValueError`: `always` is not allowed with task-generated mapping",
+    "`TypeError`: `trigger_rule` has to be set in `partial`",
+    "The Dag loads, and `work` starts before `make_list` ends"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "With `always` the task could start before the list exists, so Airflow rejects the combination. A literal list with `always` is allowed. Setting `trigger_rule` in the decorator is fine.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q16",
+   "objective": "Dynamic task mapping",
+   "type": "multi",
+   "q": "Which two statements about mapped TaskGroups are correct? (Select 2)",
+   "options": [
+    "Each mapped group appears as a separate Dag run",
+    "All `a` instances must finish before any `b` starts",
+    "You cannot use `.expand()` on a task inside the group",
+    "Task `b[0]` can start before `a[1]` has finished",
+    "`for i in arg:` over the mapped argument works in the group"
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "A mapped group runs depth first, each index for itself. Mapping inside it raises `NotImplementedError`. The group function runs at parse time and cannot loop over a value that does not exist yet. Everything belongs to one Dag run.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q17",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "How do you allow at most 4 instances of a mapped task to run in parallel **within one Dag run**?",
+   "options": [
+    "`max_active_tis_per_dagrun=4`",
+    "`max_active_tis_per_dag=4`",
+    "`max_map_length=4`",
+    "`max_active_runs=4`"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "`max_active_tis_per_dag` counts across all runs. `max_active_runs` limits Dag runs. `max_map_length` limits how many items can be mapped, not how many run at once.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q18",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "When is `map_index_template` rendered?",
+   "options": [
+    "Before the instance starts",
+    "After the instance has run",
+    "When the Dag file is parsed",
+    "When the upstream list is pushed"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "It is rendered at the end, so the template can use values that the task put into its context. Until then the UI shows the number.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q19",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "`config` returns `{\"files\": [\"a\", \"b\"]}`. What happens?\n```python\nload.expand(path=config()[\"files\"])\n```",
+   "options": [
+    "The task is skipped at run time",
+    "1 instance with the complete list",
+    "2 instances: `a` and `b`",
+    "An error at parse time: only `return_value` can be mapped"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Mapping over a custom XCom key is not supported and raises `ValueError`. Return the list from its own task, or map over the result with a `.map()` step. Without `expand`, `load(config()[\"files\"])` is fine.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q20",
+   "objective": "Dynamic task mapping",
+   "type": "single",
+   "q": "A Dag has the tasks `get`, `work` (mapped) and `sum`. `get` returns 4 items. How many task instances does the run have?",
+   "options": [
+    "3",
+    "6",
+    "12",
+    "4"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The mapped task has 4 instances, plus `get` and `sum`. The Dag still has 3 tasks. Nothing is multiplied.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html"
+  },
+  {
+   "id": "T3-Q21",
+   "objective": "Dynamic Dags",
+   "type": "single",
+   "q": "What is the main difference between dynamic Dags and dynamic task mapping?",
+   "options": [
+    "Dynamic Dags need TaskFlow, mapping works with classic operators only",
+    "Dynamic Dags are decided at run time, mapping at parse time",
+    "Dynamic Dags need a Git bundle, mapping works with any bundle",
+    "Dynamic Dags are decided at parse time, mapping at run time"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "A loop in the file builds Dags each time it is parsed. Mapping uses data that an upstream task produced in the run. Neither depends on the bundle, and both work with either style of tasks.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/howto/dynamic-dag-generation.html"
+  },
+  {
+   "id": "T3-Q22",
+   "objective": "Dynamic Dags",
+   "type": "single",
+   "q": "How many Dags does Airflow show?\n```python\nfor name in [\"a\", \"b\", \"c\"]:\n    @dag(dag_id=\"load\", schedule=None)\n    def load():\n        EmptyOperator(task_id=name)\n    load()\n```",
+   "options": [
+    "4",
+    "3",
+    "1",
+    "0"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "All three use the id `load`, so only one remains. Put the variable into the id, for example `dag_id=f\"load_{name}\"`, to get three. The loop itself is fine.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/howto/dynamic-dag-generation.html"
+  },
+  {
+   "id": "T3-Q23",
+   "objective": "Dynamic Dags",
+   "type": "multi",
+   "q": "A file builds 50 Dags from a table that it reads from a database at top level. Which two are good replacements? (Select 2)",
+   "options": [
+    "Raise `max_active_runs` for each of the 50 Dags",
+    "Read an Airflow Variable at top level in the loop",
+    "Read a config file that is deployed with the Dags",
+    "Move the query into the `default_args` dictionary",
+    "Generate one Python file per Dag before deployment"
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Top-level code runs at every parse, so it must be fast and must not depend on other systems. A top-level Variable is another database call. `max_active_runs` does not change parsing. A query in `default_args` still runs at parse time.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/howto/dynamic-dag-generation.html"
+  },
+  {
+   "id": "T3-Q24",
+   "objective": "Dynamic Dags",
+   "type": "single",
+   "q": "Three PythonOperators are created in a loop. What do they print?\n```python\nfor n in [1, 2, 3]:\n    PythonOperator(task_id=f\"t{n}\", python_callable=lambda: print(n))\n```",
+   "options": [
+    "Each prints 3",
+    "They fail with `NameError`",
+    "Each prints 1",
+    "They print 1, 2 and 3"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The lambda reads `n` when it runs, and by then the loop has finished with 3. Bind the value with `lambda n=n: print(n)` or `op_args=[n]`. The name exists in the module, so there is no `NameError`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/howto/dynamic-dag-generation.html"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "T3-F01",
+   "objective": "Dynamic task mapping",
+   "front": "`expand` with two lists",
+   "back": "Cross product: lengths are multiplied."
+  },
+  {
+   "id": "T3-F02",
+   "objective": "Dynamic task mapping",
+   "front": "`expand_kwargs`",
+   "back": "One dictionary = one instance. No cross product."
+  },
+  {
+   "id": "T3-F03",
+   "objective": "Dynamic task mapping",
+   "front": "`partial`",
+   "back": "Constant arguments for all mapped instances."
+  },
+  {
+   "id": "T3-F04",
+   "objective": "Dynamic task mapping",
+   "front": "`zip` with different lengths",
+   "back": "Stops at the shortest; `fillvalue=` fills up to the longest."
+  },
+  {
+   "id": "T3-F05",
+   "objective": "Dynamic task mapping",
+   "front": "Mapping over an empty list",
+   "back": "The mapped task is skipped. `all_success` tasks after it are skipped as well."
+  },
+  {
+   "id": "T3-F06",
+   "objective": "Dynamic task mapping",
+   "front": "`max_map_length`",
+   "back": "Default 1024. The task that returns a longer list fails."
+  },
+  {
+   "id": "T3-F07",
+   "objective": "Dynamic task mapping",
+   "front": "Filter items in `.map()`",
+   "back": "Raise `AirflowSkipException`. Returning `None` does not filter."
+  },
+  {
+   "id": "T3-F08",
+   "objective": "Dynamic task mapping",
+   "front": "Mapped task returns `None`",
+   "back": "No XCom, so the item is missing in the next mapping."
+  },
+  {
+   "id": "T3-F09",
+   "objective": "Dynamic task mapping",
+   "front": "Literal string in `expand`",
+   "back": "`ValueError` at parse time. Only lists, dicts and task results are allowed."
+  },
+  {
+   "id": "T3-F10",
+   "objective": "Dynamic task mapping",
+   "front": "Mapped TaskGroup: order",
+   "back": "Depth first: each index moves on by itself."
+  },
+  {
+   "id": "T3-F11",
+   "objective": "Dynamic task mapping",
+   "front": "Jinja in mapped arguments",
+   "back": "A literal list is rendered; values from an upstream task are not."
+  },
+  {
+   "id": "T3-F12",
+   "objective": "Dynamic Dags",
+   "front": "Rules for a loop that creates Dags",
+   "back": "Unique ids, sorted input, no calls to databases or APIs at top level."
+  },
+  {
+   "id": "T3-F13",
+   "objective": "Dynamic Dags",
+   "front": "`get_parsing_context()`",
+   "back": "Tells which Dag is needed, so a generating file can build only that one when a task runs."
+  },
+  {
+   "id": "T3-F14",
+   "objective": "Dynamic Dags",
+   "front": "Why sort the input of a generating loop?",
+   "back": "A changing order changes the serialized Dag and can create new Dag versions."
+  }
+ ]
+}

@@ -1,0 +1,357 @@
+{
+ "domain": "T5",
+ "title": "Dag versioning, bundles, testing and best practices",
+ "weight": 10,
+ "questions": [
+  {
+   "id": "T5-Q01",
+   "objective": "Dag versioning",
+   "type": "single",
+   "q": "What must you set up so that Airflow 3 shows the graph of older Dag versions?",
+   "options": [
+    "`disable_bundle_versioning=False` on the Dag",
+    "Nothing, as Dag versioning is automatic",
+    "A `GitDagBundle` for the Dag files",
+    "A `version` argument on the Dag"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Airflow stores the structure of each Dag version with every bundle. A Git bundle is needed to *run* old code, not to see old graphs. The Dag has no `version` argument.",
+   "source": "https://www.astronomer.io/docs/learn/airflow-dag-versioning"
+  },
+  {
+   "id": "T5-Q02",
+   "objective": "Dag versioning",
+   "type": "single",
+   "q": "A Dag has already run. Which change creates a new Dag version by itself?",
+   "options": [
+    "A new row in a table that a task reads",
+    "Another log line in a `@task` function",
+    "A new comment in the Dag file",
+    "A new dependency between two tasks"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "A version follows the serialized structure: ids, arguments and dependencies. Comments and the body of a task function are not part of it, and neither is data.",
+   "source": "https://www.astronomer.io/docs/learn/airflow-dag-versioning"
+  },
+  {
+   "id": "T5-Q03",
+   "objective": "Dag versioning",
+   "type": "single",
+   "q": "You change the structure of a new Dag five times before its first run. How many Dag versions are there after the first run?",
+   "options": [
+    "5",
+    "1",
+    "0",
+    "6"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "A version without task instances is updated in place, so only the last state remains. New versions are added only once the previous one was used in a run.",
+   "source": "https://www.astronomer.io/docs/learn/airflow-dag-versioning"
+  },
+  {
+   "id": "T5-Q04",
+   "objective": "Dag versioning",
+   "type": "single",
+   "q": "The Dag version goes up every few minutes, although nobody changes the file. What is the most likely cause?",
+   "options": [
+    "A bundle `refresh_interval` that is too short",
+    "`start_date=datetime.now()` in the Dag",
+    "Many retries of the same task",
+    "`catchup=True` in the Dag"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "A value that changes at every parse changes the serialized Dag. A frequent refresh of the same code gives the same structure. Catchup and retries create runs and tries, not versions.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/faq.html"
+  },
+  {
+   "id": "T5-Q05",
+   "objective": "Dag bundles",
+   "type": "single",
+   "q": "A run is active when you deploy new code for its later tasks. The Dag is in a `LocalDagBundle`. Which code do the later tasks use?",
+   "options": [
+    "None, because the run is stopped",
+    "The code of the last successful run",
+    "The code from the start of the run",
+    "The new code"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The local bundle has no versions, so each task uses the files as they are when it starts. A Git bundle would finish the run on its original commit. A deployment does not stop runs.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/dag-bundles.html"
+  },
+  {
+   "id": "T5-Q06",
+   "objective": "Dag bundles",
+   "type": "single",
+   "q": "Which bundle lets a cleared Dag run use the code of its original run?",
+   "options": [
+    "`LocalDagBundle`",
+    "`GitDagBundle`",
+    "`GCSDagBundle`",
+    "`S3DagBundle`"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Only the Git bundle supports versioning: each run records its commit. The S3, GCS and local bundles always give the latest files.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/dag-bundles.html"
+  },
+  {
+   "id": "T5-Q07",
+   "objective": "Dag bundles",
+   "type": "single",
+   "q": "Where do you configure Dag bundles?",
+   "options": [
+    "In a `bundles.yaml` file in the Dags folder",
+    "In `[dag_processor] dag_bundle_config_list`",
+    "In the `bundle` argument of each Dag",
+    "In `[core] xcom_backend`"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "It is a JSON list with `name`, `classpath` and `kwargs`. `xcom_backend` sets the XCom storage. Dags have no `bundle` argument, and Airflow reads no such YAML file.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/dag-bundles.html"
+  },
+  {
+   "id": "T5-Q08",
+   "objective": "Dag bundles",
+   "type": "multi",
+   "q": "Which two statements about Dag bundles are correct? (Select 2)",
+   "options": [
+    "Credentials belong in a connection, not in `kwargs`",
+    "All bundles have to use the same class",
+    "Several bundles can be used in one deployment",
+    "The local bundle stays active in any list",
+    "Bundles need the CeleryExecutor"
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "The list can mix classes, for example local and Git. Secrets in `kwargs` would be readable in the configuration. Bundles do not depend on the executor, and a list of your own replaces the default one.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/dag-bundles.html"
+  },
+  {
+   "id": "T5-Q09",
+   "objective": "Dag versioning",
+   "type": "single",
+   "q": "In 3.4, a Dag in a Git bundle has no rerun setting and nothing is requested explicitly. According to the Airflow docs, which code do a **cleared run** and a **backfill** use?",
+   "options": [
+    "Cleared run: original. Backfill: latest.",
+    "Both use the original version.",
+    "Cleared run: latest. Backfill: original.",
+    "Both use the latest version."
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The fallback is `False` for clearing and `True` for backfills. Since 3.3 `rerun_with_latest_version` on the Dag or in `[core]` can change it, and an explicit request wins over both.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/dag-bundles.html"
+  },
+  {
+   "id": "T5-Q10",
+   "objective": "Testing",
+   "type": "single",
+   "q": "What does `dag.test()` need?",
+   "options": [
+    "A running scheduler",
+    "An executor other than the LocalExecutor",
+    "A running triggerer and API server",
+    "An initialised metadata database"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "It executes a real Dag run in one Python process, so it needs the database, but no scheduler. An executor is used only with `use_executor=True`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/debug.html"
+  },
+  {
+   "id": "T5-Q11",
+   "objective": "Testing",
+   "type": "single",
+   "q": "You want to test a Dag with `dag.test()` without waiting for its sensors. What do you use?",
+   "options": [
+    "`use_executor=True`",
+    "`run_conf={\"skip\": True}`",
+    "`mark_success_pattern`",
+    "`trigger_rule=\"always\"`"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Tasks whose id matches the pattern are marked as success without running. The executor changes only where tasks run. Airflow gives `skip` in the configuration no meaning, and a trigger rule does not remove the sensor.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/debug.html"
+  },
+  {
+   "id": "T5-Q12",
+   "objective": "Testing",
+   "type": "single",
+   "q": "Which check belongs in a CI pipeline to find Dags that cannot be loaded?",
+   "options": [
+    "`airflow tasks test` for each task",
+    "`dag.test()` for one chosen Dag",
+    "`DagBag().dags == {}`",
+    "`DagBag().import_errors == {}`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "`import_errors` lists every file that failed to load. An empty `dags` would mean that nothing was found. The other two run tasks, which is slower and covers only the Dags you name.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html"
+  },
+  {
+   "id": "T5-Q13",
+   "objective": "Best practices",
+   "type": "single",
+   "q": "Which statement makes this load task idempotent for a daily Dag?",
+   "options": [
+    "`INSERT` the rows of `{{ ds }}` and set `retries=0`",
+    "`DELETE` the rows of `{{ ds }}`, then `INSERT` them, in one transaction",
+    "`INSERT` the rows with `WHERE day = CURRENT_DATE`",
+    "`INSERT` all rows and remove duplicates once a month"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Repeating delete and insert for a fixed day gives the same final state. `CURRENT_DATE` depends on the moment of the run. Without the delete, clearing the task adds the rows again, even with no retries. Later cleaning does not make the task itself repeatable.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html"
+  },
+  {
+   "id": "T5-Q14",
+   "objective": "Best practices",
+   "type": "multi",
+   "q": "Which two lines at the top level of a Dag file slow down every parse? (Select 2)",
+   "options": [
+    "`DEFAULTS = {\"retries\": 2}`",
+    "`TABLES = [\"orders\", \"items\"]`",
+    "`rows = requests.get(URL).json()`",
+    "`limit = Variable.get(\"limit\")`",
+    "`from datetime import timedelta`"
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "Both lines talk to another system each time the file is parsed. Small constants and light standard imports cost almost nothing. Move the calls into tasks, or use a template for the Variable.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html"
+  },
+  {
+   "id": "T5-Q15",
+   "objective": "Best practices",
+   "type": "single",
+   "q": "Task `a` writes `/tmp/data.csv` and task `b` reads it. It works on your laptop and sometimes fails in production. Why?",
+   "options": [
+    "`/tmp` cannot be read by a Python task",
+    "The tasks can run on different machines",
+    "`b` starts before `a` has ended",
+    "XCom deletes local files after each task"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "With several workers a local file exists only where it was written. Use shared storage and pass the path. The dependency still guarantees the order, XCom does not touch files, and Python can read `/tmp`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html"
+  },
+  {
+   "id": "T5-Q16",
+   "objective": "Best practices",
+   "type": "single",
+   "q": "Twenty Dags call the same weak database. At most 5 of their tasks may use it at the same time. What do you use?",
+   "options": [
+    "A pool with 5 slots",
+    "`max_active_runs=5` in each Dag",
+    "`max_active_tasks=5` in each Dag",
+    "`retries=5` on each task"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "A pool limits tasks across all Dags that are assigned to it. The two Dag settings limit each Dag alone, so twenty Dags could still start many tasks. Retries do not limit anything.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/tasks.html"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "T5-F01",
+   "objective": "Dag versioning",
+   "front": "Dag version vs bundle version",
+   "back": "Dag version: structure of one Dag, automatic. Bundle version: code of all files, for example a Git commit."
+  },
+  {
+   "id": "T5-F02",
+   "objective": "Dag versioning",
+   "front": "When is a new Dag version added?",
+   "back": "When the structure changed and the latest version already has task instances."
+  },
+  {
+   "id": "T5-F03",
+   "objective": "Dag versioning",
+   "front": "`disable_bundle_versioning=True`",
+   "back": "The Dag's runs always use the latest code, even in a Git bundle."
+  },
+  {
+   "id": "T5-F04",
+   "objective": "Dag versioning",
+   "front": "Order for `rerun_with_latest_version` (3.3+)",
+   "back": "Explicit request → Dag argument → `[core]` setting → `False` for clearing, `True` for backfills."
+  },
+  {
+   "id": "T5-F05",
+   "objective": "Dag bundles",
+   "front": "Which built-in bundle is versioned?",
+   "back": "`GitDagBundle`. Local, S3 and GCS bundles are not."
+  },
+  {
+   "id": "T5-F06",
+   "objective": "Dag bundles",
+   "front": "Default bundle",
+   "back": "`LocalDagBundle`, which reads the Dags folder."
+  },
+  {
+   "id": "T5-F07",
+   "objective": "Testing",
+   "front": "`dag.test()` in one sentence",
+   "back": "Runs the whole Dag in one Python process with a real database and no scheduler."
+  },
+  {
+   "id": "T5-F08",
+   "objective": "Testing",
+   "front": "`airflow tasks test`",
+   "back": "Runs one task without looking at its dependencies."
+  },
+  {
+   "id": "T5-F09",
+   "objective": "Testing",
+   "front": "Unit-test an operator without a database",
+   "back": "Create it and call `execute(context={})` directly."
+  },
+  {
+   "id": "T5-F10",
+   "objective": "Best practices",
+   "front": "Idempotent",
+   "back": "Running the task again for the same run leaves the same final state."
+  },
+  {
+   "id": "T5-F11",
+   "objective": "Best practices",
+   "front": "What is top-level code?",
+   "back": "Everything that runs when the file is parsed: outside of task functions, including imports."
+  },
+  {
+   "id": "T5-F12",
+   "objective": "Best practices",
+   "front": "`min_file_process_interval`",
+   "back": "Default 30 s: the shortest time between two parses of a file."
+  }
+ ]
+}

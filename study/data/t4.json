@@ -1,0 +1,486 @@
+{
+ "domain": "T4",
+ "title": "Branching, trigger rules, sensors and retries",
+ "weight": 18,
+ "questions": [
+  {
+   "id": "T4-Q01",
+   "objective": "Branching",
+   "type": "single",
+   "q": "`choose` returns `\"a\"`. What is the state of `join`?\n```python\nchoose() >> [a, b] >> join      # join has the default trigger rule\n```",
+   "options": [
+    "upstream_failed",
+    "skipped",
+    "failed",
+    "success"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "`b` is skipped, and `all_success` passes a skip on. Nothing failed, so `upstream_failed` is not possible. With `none_failed_min_one_success` the join would succeed.",
+   "source": "https://www.astronomer.io/docs/learn/airflow-branch-operator"
+  },
+  {
+   "id": "T4-Q02",
+   "objective": "Branching",
+   "type": "single",
+   "q": "Which trigger rule fits a join after a branch when at least one path must have succeeded and none failed?",
+   "options": [
+    "`one_failed`",
+    "`none_failed_min_one_success`",
+    "`all_success`",
+    "`all_done`"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "It ignores skipped paths, but stops on failures. `all_success` would be skipped. `all_done` would also run after a failure, and `one_failed` runs only after one.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T4-Q03",
+   "objective": "Branching",
+   "type": "single",
+   "q": "A branch function returns `None`. What happens to its direct downstream tasks?",
+   "options": [
+    "All of them run",
+    "All are skipped",
+    "The branch task fails",
+    "Only the first one runs"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "`None` means that no path is chosen. To run all, return all ids. The branch task itself ends as success.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T4-Q04",
+   "objective": "Branching",
+   "type": "single",
+   "q": "The task `br` ends as failed. Why?\n```python\n@task_group\ndef etl():\n    @task.branch\n    def br():\n        return \"full\"\n\n    br() >> [EmptyOperator(task_id=\"full\"), EmptyOperator(task_id=\"delta\")]\n```",
+   "options": [
+    "It has to return a list",
+    "It has to return `etl.full`",
+    "A branch is not allowed in a TaskGroup",
+    "The group needs a join task"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Inside a group the task id has the prefix, so `full` does not exist. Branches in groups are allowed, a single string is fine and a join is optional.",
+   "source": "https://www.astronomer.io/docs/learn/airflow-branch-operator"
+  },
+  {
+   "id": "T4-Q05",
+   "objective": "Branching",
+   "type": "single",
+   "q": "`br` returns `\"a\"`. Which tasks run?\n```python\nbr() >> a >> j\nbr() >> j       # the same br task in both lines, all rules are default\n```",
+   "options": [
+    "Only `a`",
+    "Neither `a` nor `j`",
+    "`a` and `j`",
+    "Only `j`"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "`j` was not chosen directly, but it is also downstream of the chosen `a`, so the branch does not skip it. All its upstream tasks succeed and it runs.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T4-Q06",
+   "objective": "Branching",
+   "type": "single",
+   "q": "`check` is a `@task.short_circuit` task that returns `False`. Its chain is `check >> a >> b`, and `b` has `trigger_rule=\"all_done\"`. What happens with default settings?",
+   "options": [
+    "`check` fails and `b` runs",
+    "`a` and `b` are both skipped",
+    "`a` is skipped, `b` runs",
+    "`a` and `b` both run"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "By default a short circuit skips everything downstream and ignores trigger rules. With `ignore_downstream_trigger_rules=False` only `a` is skipped directly and `b` follows its own rule. A false value is not a failure.",
+   "source": "https://www.astronomer.io/docs/learn/airflow-branch-operator"
+  },
+  {
+   "id": "T4-Q07",
+   "objective": "Branching",
+   "type": "single",
+   "q": "A Dag with `catchup=True` creates many old runs. The task `send_mail` must only happen for the newest scheduled run. What do you put before it?",
+   "options": [
+    "`ExternalTaskSensor`",
+    "`depends_on_past=True`",
+    "`trigger_rule=\"one_success\"`",
+    "`LatestOnlyOperator`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "`LatestOnlyOperator` skips the tasks after it in runs that are not the latest. A sensor waits for another Dag, `depends_on_past` looks at the previous run and trigger rules see only upstream tasks.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T4-Q08",
+   "objective": "Trigger rules",
+   "type": "multi",
+   "q": "The upstream tasks of `t` end as success, success and **skipped**. With which two trigger rules does `t` run? (Select 2)",
+   "options": [
+    "`none_failed`",
+    "`all_success`",
+    "`all_done`",
+    "`all_failed`",
+    "`none_skipped`"
+   ],
+   "answer": [
+    0,
+    2
+   ],
+   "explanation": "`none_failed` accepts success and skipped; `all_done` accepts every final state. `all_success` and `none_skipped` are stopped by the skip, and `all_failed` needs failures.",
+   "source": "https://www.astronomer.io/docs/learn/airflow-trigger-rules"
+  },
+  {
+   "id": "T4-Q09",
+   "objective": "Trigger rules",
+   "type": "single",
+   "q": "The upstream tasks of `t` end as success and **failed**. `t` has `trigger_rule=\"none_failed\"`. What is its state?",
+   "options": [
+    "skipped",
+    "failed",
+    "upstream_failed",
+    "success"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The rule is broken by a failure, so `t` never starts and is marked `upstream_failed`. `failed` would mean that its own code ran. A skip would come from a skipped upstream task with other rules.",
+   "source": "https://www.astronomer.io/docs/learn/airflow-trigger-rules"
+  },
+  {
+   "id": "T4-Q10",
+   "objective": "Trigger rules",
+   "type": "single",
+   "q": "Which trigger rule starts a task as soon as the first upstream task fails, without waiting for the others?",
+   "options": [
+    "`all_done`",
+    "`none_success`",
+    "`one_failed`",
+    "`all_failed`"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "`one_failed` is a fast rule, useful for alerts. `all_failed` and `all_done` wait for all upstream tasks. `none_success` does not exist.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T4-Q11",
+   "objective": "Trigger rules",
+   "type": "single",
+   "q": "`bad` fails. What is the state of the **Dag run**?\n```python\nbad >> EmptyOperator(task_id=\"cleanup\", trigger_rule=\"all_done\")\n```",
+   "options": [
+    "upstream_failed",
+    "success",
+    "skipped",
+    "failed"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The run's state comes from its leaf tasks. The only leaf, `cleanup`, succeeds and hides the failure. Making `cleanup` a teardown, or adding a watcher task, fixes this. Skipped and upstream_failed are task states.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dag-run.html"
+  },
+  {
+   "id": "T4-Q12",
+   "objective": "Trigger rules",
+   "type": "single",
+   "q": "How far up the Dag does a trigger rule look?",
+   "options": [
+    "At the tasks in the same TaskGroup",
+    "At all tasks that ran before",
+    "At the first task of the Dag",
+    "At the direct upstream tasks"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Only direct parents count. Earlier tasks have an influence only through the states they caused. Groups play no role.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T4-Q13",
+   "objective": "Setup and teardown",
+   "type": "single",
+   "q": "`create` is a setup, `work` fails, and `delete` is the teardown of `create`. All other settings are default. What happens?",
+   "options": [
+    "`delete` runs and the run is failed",
+    "`delete` runs and the run is a success",
+    "`delete` is skipped and the run is failed",
+    "`delete` is upstream_failed and the run is failed"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "A teardown runs when its setup succeeded, whatever the work did. Teardowns are ignored for the run's state, so the failure of `work` counts and is not hidden.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/howto/setup-and-teardown.html"
+  },
+  {
+   "id": "T4-Q14",
+   "objective": "Setup and teardown",
+   "type": "single",
+   "q": "All work tasks succeed, but the teardown fails. What is the state of the Dag run by default?",
+   "options": [
+    "success",
+    "upstream_failed",
+    "failed",
+    "running"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "A failed teardown is ignored for the run's state. Set `on_failure_fail_dagrun=True` if it should fail the run. The run does end, so it does not stay in running.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/howto/setup-and-teardown.html"
+  },
+  {
+   "id": "T4-Q15",
+   "objective": "Setup and teardown",
+   "type": "single",
+   "q": "You clear a failed work task that lies between a setup and its teardown. What is cleared as well?",
+   "options": [
+    "Nothing else",
+    "The setup and the teardown",
+    "Only the setup",
+    "Only the teardown"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The work needs its resource again, so Airflow also clears the setup that creates it and the teardown that removes it.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/howto/setup-and-teardown.html"
+  },
+  {
+   "id": "T4-Q16",
+   "objective": "Sensors and deferral",
+   "type": "single",
+   "q": "A sensor may wait for 6 hours and should not hold a worker slot. Your deployment has no triggerer. What do you choose?",
+   "options": [
+    "`soft_fail=True`",
+    "`mode=\"reschedule\"`",
+    "`deferrable=True`",
+    "`mode=\"poke\"`"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Reschedule frees the slot between checks and needs only the scheduler. Poke holds the slot all the time. A deferrable operator needs the triggerer. `soft_fail` changes only the state after a timeout.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/sensors.html"
+  },
+  {
+   "id": "T4-Q17",
+   "objective": "Sensors and deferral",
+   "type": "single",
+   "q": "A sensor has `timeout=600`, `retries=3` and `soft_fail=False`. The condition is never met. What happens after 10 minutes?",
+   "options": [
+    "It fails and is retried three times",
+    "It goes on until 7 days have passed",
+    "It fails at once, with no retry",
+    "It is skipped"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "A sensor timeout raises `AirflowSensorTimeout`, which ignores the remaining retries. Skipped would need `soft_fail=True`. Seven days is only the default for `timeout`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/tasks.html"
+  },
+  {
+   "id": "T4-Q18",
+   "objective": "Sensors and deferral",
+   "type": "single",
+   "q": "What happens to the worker slot when an operator defers itself?",
+   "options": [
+    "It is freed, and the wait moves to the triggerer",
+    "It is shared with the other deferred tasks",
+    "It stays taken until the trigger has fired",
+    "It is freed, and the wait moves to the scheduler"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The task gets the state `deferred` and its trigger runs asynchronously in the triggerer. After the event the scheduler puts the task back in the queue. Holding the slot is what poke mode does.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/deferring.html"
+  },
+  {
+   "id": "T4-Q19",
+   "objective": "Sensors and deferral",
+   "type": "single",
+   "q": "Which method does a custom trigger implement to wait and then send its event?",
+   "options": [
+    "`async def defer(self)`",
+    "`async def run(self)`",
+    "`def poke(self, context)`",
+    "`def execute(self, context)`"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "`run` is an asynchronous generator that yields a `TriggerEvent`. `execute` belongs to operators and `poke` to sensors. `defer` is what the operator calls.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/deferring.html"
+  },
+  {
+   "id": "T4-Q20",
+   "objective": "Sensors and deferral",
+   "type": "single",
+   "q": "Dag A runs daily at 02:00 and Dag B at 03:00. B has an `ExternalTaskSensor` for A with default settings, and it always times out. How do you fix it?",
+   "options": [
+    "Set `execution_delta=timedelta(hours=1)`",
+    "Set `mode=\"reschedule\"`",
+    "Set `allowed_states=[\"success\"]`",
+    "Set `poke_interval=3600`"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The sensor looks for a run of A with the same logical date as B. The delta moves the search back by one hour. Interval and mode only change how it waits, and success is already the default state.",
+   "source": "https://airflow.apache.org/docs/apache-airflow-providers-standard/stable/sensors/external_task_sensor.html"
+  },
+  {
+   "id": "T4-Q21",
+   "objective": "Retries and failures",
+   "type": "single",
+   "q": "A task has `retries=3`. How many times can its code run at most in one Dag run without clearing?",
+   "options": [
+    "3",
+    "1",
+    "2",
+    "4"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The first try plus three retries. With `retries=0`, the default, the code runs once.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/tasks.html"
+  },
+  {
+   "id": "T4-Q22",
+   "objective": "Retries and failures",
+   "type": "single",
+   "q": "An API answers that the password is wrong. The task has `retries=5`, but a retry makes no sense. What do you raise?",
+   "options": [
+    "`AirflowException`",
+    "`AirflowSkipException`",
+    "`AirflowFailException`",
+    "`TimeoutError`"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "`AirflowFailException` fails the task at once. The skip exception would hide the problem as skipped. The others are normal errors and cause retries.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/tasks.html"
+  },
+  {
+   "id": "T4-Q23",
+   "objective": "Retries and failures",
+   "type": "single",
+   "q": "`load` has `depends_on_past=True`. Its instance in yesterday's run failed. What happens to `load` today?",
+   "options": [
+    "It is marked as failed",
+    "It starts and is marked as a retry",
+    "It waits and does not start",
+    "It is skipped"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The same task in the previous run must be success or skipped. Until somebody fixes or clears it, today's instance is not scheduled. It gets no failed or skipped state by itself.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "T4-F01",
+   "objective": "Branching",
+   "front": "What does a branch task return?",
+   "back": "One `task_id`, a list of ids, or `None` (skip all). Ids need the group prefix."
+  },
+  {
+   "id": "T4-F02",
+   "objective": "Branching",
+   "front": "Branch returns an id that does not exist",
+   "back": "The branch task fails."
+  },
+  {
+   "id": "T4-F03",
+   "objective": "Branching",
+   "front": "`short_circuit` vs `branch`",
+   "back": "Short circuit: true = go on, false = skip everything downstream. Branch: choose between paths."
+  },
+  {
+   "id": "T4-F04",
+   "objective": "Branching",
+   "front": "Bash exit code 99",
+   "back": "The task is marked as skipped (`skip_on_exit_code`)."
+  },
+  {
+   "id": "T4-F05",
+   "objective": "Trigger rules",
+   "front": "`none_failed` vs `none_failed_min_one_success`",
+   "back": "Both accept skipped tasks. The second also needs one success, so it is skipped if all upstream tasks are skipped."
+  },
+  {
+   "id": "T4-F06",
+   "objective": "Trigger rules",
+   "front": "`all_done`",
+   "back": "Runs when all upstream tasks have ended, in any state."
+  },
+  {
+   "id": "T4-F07",
+   "objective": "Trigger rules",
+   "front": "What sets the state of a Dag run?",
+   "back": "The leaf tasks. Teardowns are ignored by default."
+  },
+  {
+   "id": "T4-F08",
+   "objective": "Setup and teardown",
+   "front": "When does a teardown run?",
+   "back": "When its setup succeeded, even if the work failed."
+  },
+  {
+   "id": "T4-F09",
+   "objective": "Setup and teardown",
+   "front": "Classic syntax for a teardown",
+   "back": "`delete.as_teardown(setups=create)`"
+  },
+  {
+   "id": "T4-F10",
+   "objective": "Sensors and deferral",
+   "front": "Three ways to wait",
+   "back": "`poke` holds the slot; `reschedule` frees it between checks; deferrable waits in the triggerer."
+  },
+  {
+   "id": "T4-F11",
+   "objective": "Sensors and deferral",
+   "front": "Default sensor timeout and interval",
+   "back": "7 days and 60 seconds."
+  },
+  {
+   "id": "T4-F12",
+   "objective": "Sensors and deferral",
+   "front": "`soft_fail=True`",
+   "back": "After a timeout the sensor is skipped and not failed."
+  },
+  {
+   "id": "T4-F13",
+   "objective": "Retries and failures",
+   "front": "`execution_timeout` vs `dagrun_timeout`",
+   "back": "One try of a task vs the complete Dag run."
+  },
+  {
+   "id": "T4-F14",
+   "objective": "Retries and failures",
+   "front": "`fail_fast=True`",
+   "back": "The first failed task stops the rest of the Dag run."
+  }
+ ]
+}
