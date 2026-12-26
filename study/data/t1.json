@@ -1,0 +1,588 @@
+{
+ "domain": "T1",
+ "title": "Dag basics, scheduling and assets",
+ "weight": 28,
+ "questions": [
+  {
+   "id": "T1-Q01",
+   "objective": "Dag basics",
+   "type": "single",
+   "q": "What does Airflow find when it parses this file?\n```python\nfrom airflow.sdk import dag, task\n\n@dag(schedule=\"@daily\")\ndef sales():\n    @task\n    def load():\n        ...\n    load()\n```",
+   "options": [
+    "One Dag named `load` with no schedule",
+    "An import error about a missing `start_date`",
+    "No Dag, because `sales()` is never called",
+    "One Dag named `sales` with one task"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "A `@dag` function is only a factory. The Dag object exists after the call `sales()` at module level. `start_date` is optional, so there is no import error, and task names never become Dag ids.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T1-Q02",
+   "objective": "Dag basics",
+   "type": "single",
+   "q": "How many tasks does the Dag `report` have?\n```python\nfrom airflow.sdk import dag, task\n\n@dag(schedule=None)\ndef report():\n    @task\n    def build():\n        ...\n    build\n\nreport()\n```",
+   "options": [
+    "2",
+    "The file raises an import error",
+    "1",
+    "0"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "`build` is only mentioned, not called, so no task is created. The file is valid Python and the Dag loads with zero tasks. Writing `build()` would give one task.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/taskflow.html"
+  },
+  {
+   "id": "T1-Q03",
+   "objective": "Dag basics",
+   "type": "single",
+   "q": "What happens when this Dag file is parsed?\n```python\nwith DAG(\"deps\"):\n    a, b, c, d = [EmptyOperator(task_id=i) for i in \"abcd\"]\n    [a, b] >> [c, d]\n```",
+   "options": [
+    "`a` and `b` both run before `c` and `d`",
+    "`a`, `b`, `c` and `d` run one after another",
+    "`TypeError`, because `>>` does not work between two lists",
+    "`a` runs before `c`, and `b` runs before `d`"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Python lists have no `>>` operator and no operator object is on either side. For all-to-all dependencies use `cross_downstream`; for pairs use `chain`. A strict sequence would need `a >> b >> c >> d`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T1-Q04",
+   "objective": "Dag basics",
+   "type": "single",
+   "q": "Which edges does `chain(a, [b, c], [d, e], f)` create between the two lists?",
+   "options": [
+    "`b >> d` and `c >> e` only",
+    "`b` and `c` each before both `d` and `e`",
+    "`b >> c` and `d >> e` only",
+    "None, since it raises a `TypeError`"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "`chain` connects neighbouring lists of the same length pair by pair. Every-to-every edges come from `cross_downstream` or `chain_linear`. `chain` accepts lists, so there is no `TypeError`, and it never links items inside one list.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T1-Q05",
+   "objective": "Dag basics",
+   "type": "single",
+   "q": "Safe mode is on. Which Python file in the Dags folder does Airflow skip during discovery?",
+   "options": [
+    "One that has no `airflow` and `dag` strings in it",
+    "One that has no `start_date` in the Dag",
+    "One whose name does not begin with `dag_`",
+    "One that defines more than one Dag"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Safe mode is a quick text check: the file must contain both strings, in any case. Several Dags in a file are fine, `start_date` is optional and file names do not matter.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T1-Q06",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "A Dag is defined as `DAG(\"x\", schedule=\"@daily\", start_date=<10 days ago>)` with default settings in Airflow 3. What is created when you switch it on for the first time?",
+   "options": [
+    "One run, for the most recent midnight",
+    "No run until you trigger one manually",
+    "Ten runs, one for each day since `start_date`",
+    "One run, for the day of `start_date`"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "`catchup` is `False` by default in Airflow 3, so only the latest tick is run. Ten or eleven runs would need `catchup=True`. The schedule works without manual triggers, and the run is for the latest tick, not the first.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dag-run.html"
+  },
+  {
+   "id": "T1-Q07",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "What happens here?\n```python\nDAG(\"history\", schedule=\"@daily\", catchup=True)\n```",
+   "options": [
+    "The Dag catches up from the date it was first parsed",
+    "`ValueError`: a `start_date` is needed for catchup",
+    "The Dag catches up from 1 January 1970",
+    "The Dag loads and `catchup` is ignored"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Without `start_date` there is nothing to catch up from, so Airflow 3 rejects the Dag. It does not guess a date and does not ignore the argument.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dag-run.html"
+  },
+  {
+   "id": "T1-Q08",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "A Dag has `schedule=\"0 0 * * *\"` in Airflow 3 with default configuration. What is `logical_date` for the run that starts at midnight on 5 May?",
+   "options": [
+    "It is empty for scheduled runs",
+    "4 May 23:59",
+    "5 May 00:00",
+    "4 May 00:00"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Cron strings use `CronTriggerTimetable` by default in Airflow 3, so the logical date is the trigger moment. 4 May 00:00 is what `CronDataIntervalTimetable`, the Airflow 2 behaviour, gives. Scheduled runs always have a logical date.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/timetable.html"
+  },
+  {
+   "id": "T1-Q09",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "A daily `CronDataIntervalTimetable` covers the interval from 21 December to 22 December. When does its run start, and what is its `logical_date`?",
+   "options": [
+    "It starts on 21 December and has the logical date 21 December",
+    "It starts on 21 December and has the logical date 20 December",
+    "It starts on 22 December and has the logical date 21 December",
+    "It starts on 22 December and has the logical date 22 December"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "A data-interval timetable waits for the interval to end and uses its start as the logical date. Equal start and logical date is the trigger timetable's behaviour.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/timetable.html"
+  },
+  {
+   "id": "T1-Q10",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "You move a pipeline from Airflow 2 that must still receive yesterday 00:00 to today 00:00 as its data interval. Which schedule gives that directly?",
+   "options": [
+    "`AssetTriggeredTimetable` with a daily asset as its input",
+    "`\"@daily\"` with `catchup=True` and a fixed `start_date`",
+    "`CronDataIntervalTimetable(\"@daily\", timezone=\"UTC\")`",
+    "`DeltaTriggerTimetable(timedelta(days=1))` with no other arguments"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The data-interval timetable has intervals one day wide. Default cron strings and `DeltaTriggerTimetable` have a zero-width interval, whatever `catchup` says. Asset runs have no cron interval at all.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/timetable.html"
+  },
+  {
+   "id": "T1-Q11",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "Which statement about `schedule=\"@continuous\"` is correct?",
+   "options": [
+    "It keeps one run active for ever",
+    "It needs `catchup=True`",
+    "It needs `max_active_runs=1`",
+    "It starts a new run every second"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "`@continuous` starts the next run when the previous one ends, so Airflow requires `max_active_runs` of at most 1 and raises `ValueError` otherwise. It does not work by the second, each run is a normal finite run, and catchup plays no role.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/cron.html"
+  },
+  {
+   "id": "T1-Q12",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "What does `schedule=\"@weekly\"` mean?",
+   "options": [
+    "Sunday at midnight",
+    "Saturday at midnight",
+    "Seven days after the last run",
+    "Monday at midnight"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The preset equals `0 0 * * 0`, and 0 is Sunday in cron. A distance of seven days from the last run would be `timedelta(days=7)`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/cron.html"
+  },
+  {
+   "id": "T1-Q13",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "Which Dag argument sets the schedule in Airflow 3?",
+   "options": [
+    "`start_time`",
+    "`schedule_interval`",
+    "`schedule`",
+    "`timetable`"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Airflow 3 has one argument, `schedule`, for cron strings, deltas, timetables and assets. `schedule_interval` and `timetable` belong to Airflow 2 and were removed. `start_time` never existed; the date argument is `start_date`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/release_notes.html"
+  },
+  {
+   "id": "T1-Q14",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "A Dag has `catchup=False` and a daily schedule. You need runs for all of January again, including the successful ones. What do you do?",
+   "options": [
+    "Move `start_date` to 1 January and parse the file again",
+    "Create a backfill with the reprocess behaviour `completed`",
+    "Create a backfill with the reprocess behaviour `failed`",
+    "Set `catchup=True` and switch the Dag off and on"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "A backfill works even when catchup is off, and `completed` (All Runs) also repeats successful runs. `failed` adds only missing and failed ones. Catchup or a new `start_date` does not repeat runs that already exist.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html"
+  },
+  {
+   "id": "T1-Q15",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "Which Dags can you backfill?",
+   "options": [
+    "Those with a time-based schedule",
+    "Those with any schedule, even `None`",
+    "Those with `catchup=True`",
+    "Those scheduled on assets only"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "A backfill has to calculate the dates in a range, so it needs a time-based timetable. It does not depend on `catchup`. With `None` or an asset schedule there are no dates to calculate.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html"
+  },
+  {
+   "id": "T1-Q16",
+   "objective": "Dag scheduling",
+   "type": "multi",
+   "q": "Which two statements about backfills in Airflow 3 are correct? (Select 2)",
+   "options": [
+    "A backfill needs the Dag to have `catchup=True`",
+    "`--dry-run` shows the plan and creates no runs",
+    "A backfill repeats successful runs by default",
+    "`--run-backwards` works together with `depends_on_past`",
+    "`--max-active-runs` is separate from the Dag's own limit"
+   ],
+   "answer": [
+    1,
+    4
+   ],
+   "explanation": "The backfill has its own limit for active runs, and a dry run only prints. Running backwards is not supported with `depends_on_past`. Catchup is not needed. The default behaviour is `none`, so only missing dates are created.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html"
+  },
+  {
+   "id": "T1-Q17",
+   "objective": "Dag scheduling",
+   "type": "single",
+   "q": "A consumer Dag runs because an asset was updated. Its task uses `{{ ds }}`. What is the problem?",
+   "options": [
+    "The run has no logical date, so `ds` is not available",
+    "`ds` works only in the consumer's first task",
+    "`ds` gives the date of the last scheduled run",
+    "`ds` gives the start of the producer's data interval"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Asset-triggered runs have `logical_date=None` in Airflow 3 and values based on it, such as `ds`, are missing. It is not replaced by another date. Use `run_after` or `triggering_asset_events`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/templates-ref.html"
+  },
+  {
+   "id": "T1-Q18",
+   "objective": "Assets",
+   "type": "single",
+   "q": "`schedule=[orders, customers]`. When does the consumer Dag run?",
+   "options": [
+    "After either asset is updated",
+    "After both assets were updated since its last run",
+    "After both assets were updated by the same task",
+    "At midnight, if both assets were updated"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "A list means AND. The updates may come from different tasks and Dags. For OR write `(orders | customers)`. A clock combined with assets needs `AssetOrTimeSchedule` or `AssetAndTimeSchedule`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html"
+  },
+  {
+   "id": "T1-Q19",
+   "objective": "Assets",
+   "type": "single",
+   "q": "A Dag has `schedule=[a, b]`. The events arrive in the order a, a, b, a, b. How many runs of the consumer are created?",
+   "options": [
+    "2",
+    "5",
+    "1",
+    "3"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "The first b completes the condition: run 1 uses both a events. The next a waits, and the last b completes it again: run 2. AND conditions are batched in every Airflow 3 version.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html"
+  },
+  {
+   "id": "T1-Q20",
+   "objective": "Assets",
+   "type": "single",
+   "q": "A task has `outlets=[report]` and raises `AirflowSkipException`. What happens to Dags scheduled on `report`?",
+   "options": [
+    "Nothing, because no asset event is created",
+    "They run after the next retry of the task",
+    "They run, because the task did not fail",
+    "They run, but all their tasks are skipped"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "An event is created only when the producing task succeeds. Skipped and failed tasks create none. Skips are not passed to other Dags, and a skipped task is not retried.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html"
+  },
+  {
+   "id": "T1-Q21",
+   "objective": "Assets",
+   "type": "single",
+   "q": "Which condition runs the Dag when `a` is updated, or when both `b` and `c` are?",
+   "options": [
+    "`schedule=[a, [b, c]]`",
+    "`schedule=(a or (b and c))`",
+    "`schedule=[a, b, c]`",
+    "`schedule=(a | (b & c))`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Asset expressions use `|` and `&`. Python's `or` and `and` simply return one of the objects. Nested lists are rejected, and a flat list means that all three are needed.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html"
+  },
+  {
+   "id": "T1-Q22",
+   "objective": "Assets",
+   "type": "multi",
+   "q": "What does this file create?\n```python\nfrom airflow.sdk import asset\n\n@asset(schedule=\"@daily\")\ndef prices():\n    ...\n``` (Select 3)",
+   "options": [
+    "A Dag named `prices`",
+    "A task named `prices`",
+    "A TaskGroup named `prices`",
+    "Nothing, until `prices()` is called",
+    "An asset named `prices`"
+   ],
+   "answer": [
+    0,
+    1,
+    4
+   ],
+   "explanation": "`@asset` is a shortcut that creates an asset, a Dag and a task with the function's name. Unlike `@dag`, you do not call the function. It creates no TaskGroup.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/assets.html"
+  },
+  {
+   "id": "T1-Q23",
+   "objective": "Assets",
+   "type": "single",
+   "q": "A task has `inlets=[orders]`. What does that do?",
+   "options": [
+    "It makes the task wait for the next `orders` event",
+    "It lets the task read earlier events of `orders`",
+    "It downloads the file behind the `orders` URI",
+    "It runs the Dag when `orders` is updated"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Inlets give access to information through `inlet_events`. Scheduling needs `schedule=`. Waiting would need a sensor. Airflow never opens the asset's URI.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html"
+  },
+  {
+   "id": "T1-Q24",
+   "objective": "Assets",
+   "type": "multi",
+   "q": "Which two ways attach extra information to an asset event from a task with `outlets=[orders]`? (Select 2)",
+   "options": [
+    "`inlet_events[orders].extra = {\"rows\": 5}`",
+    "`return Asset(orders, rows=5)`",
+    "`outlet_events[orders].extra = {\"rows\": 5}`",
+    "`yield Metadata(orders, {\"rows\": 5})`",
+    "`ti.xcom_push(key=\"orders\", value={\"rows\": 5})`"
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explanation": "`Metadata` and `outlet_events` write to the event of this run. `inlet_events` is for reading earlier events. A returned asset with an unknown argument fails, and an XCom is not part of the asset event.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html"
+  },
+  {
+   "id": "T1-Q25",
+   "objective": "Assets",
+   "type": "single",
+   "q": "The file name, and so the asset's URI, is known only while the task runs. What do you put into `outlets`?",
+   "options": [
+    "An `AssetAny`",
+    "An `AssetWatcher`",
+    "An asset with a wildcard in its URI",
+    "An `AssetAlias`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "With an alias the task adds the real asset at run time through `outlet_events`. A watcher listens to outside systems. Wildcards are not understood in URIs, and `AssetAny` is a schedule condition.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html"
+  },
+  {
+   "id": "T1-Q26",
+   "objective": "Assets",
+   "type": "single",
+   "q": "What does an `AssetWatcher` do?",
+   "options": [
+    "Its sensor holds a worker slot until the asset is updated",
+    "Its trigger listens to an outside system and updates the asset",
+    "Its callback sends an alert when the asset is late",
+    "Its task checks the asset's URI for changes once a day"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "A watcher connects an asset with an event trigger that runs in the triggerer. It uses no worker slot or task, does not look at the URI, and is not an alerting tool.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/event-scheduling.html"
+  },
+  {
+   "id": "T1-Q27",
+   "objective": "Assets",
+   "type": "single",
+   "q": "A Dag must run every Wednesday at 01:00 and also each time asset `a` is updated. What do you use?",
+   "options": [
+    "`schedule=[a, \"0 1 * * 3\"]`",
+    "`AssetOrTimeSchedule`",
+    "`AssetAndTimeSchedule`",
+    "`MultipleCronTriggerTimetable`"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "`AssetOrTimeSchedule` runs on either event. `AssetAndTimeSchedule` (since 3.4) needs both. The multiple-cron timetable knows no assets, and mixing an asset with a string in a list raises `ValueError`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html"
+  },
+  {
+   "id": "T1-Q28",
+   "objective": "Assets",
+   "type": "single",
+   "q": "Asset `a` is updated three times before the scheduler looks again. The Dag has `schedule=[a]`. How many runs does **Airflow 3.4** create with default settings?",
+   "options": [
+    "3",
+    "0",
+    "2",
+    "1"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Since 3.4 each event of a single asset gives its own run. In Airflow 3.0 to 3.3 the queued events were consumed together in one run, and older exam material may expect that. Set `batch_asset_events=True` for the earlier behaviour.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "T1-F01",
+   "objective": "Dag basics",
+   "front": "Is `start_date` required in Airflow 3?",
+   "back": "No, except with `catchup=True`. Then a missing `start_date` raises `ValueError`."
+  },
+  {
+   "id": "T1-F02",
+   "objective": "Dag basics",
+   "front": "`chain` vs `cross_downstream`",
+   "back": "`chain` pairs two equal lists item by item. `cross_downstream` puts every left task before every right task."
+  },
+  {
+   "id": "T1-F03",
+   "objective": "Dag basics",
+   "front": "Default syntax of `.airflowignore` in Airflow 3",
+   "back": "Glob (`[core] dag_ignore_file_syntax`). Airflow 2 used regexp by default."
+  },
+  {
+   "id": "T1-F04",
+   "objective": "Dag scheduling",
+   "front": "Default of `catchup` in Airflow 3",
+   "back": "`False`: only the latest tick is run when the Dag is switched on."
+  },
+  {
+   "id": "T1-F05",
+   "objective": "Dag scheduling",
+   "front": "Timetable behind a cron string in Airflow 3",
+   "back": "`CronTriggerTimetable`: `logical_date` = trigger time, zero-width data interval."
+  },
+  {
+   "id": "T1-F06",
+   "objective": "Dag scheduling",
+   "front": "Bring back Airflow 2 cron intervals for the whole deployment",
+   "back": "`[scheduler] create_cron_data_intervals = True`, or use `CronDataIntervalTimetable` for one Dag."
+  },
+  {
+   "id": "T1-F07",
+   "objective": "Dag scheduling",
+   "front": "Condition for `@continuous`",
+   "back": "`max_active_runs=1`."
+  },
+  {
+   "id": "T1-F08",
+   "objective": "Dag scheduling",
+   "front": "Three reprocess behaviours of a backfill",
+   "back": "`none` = missing runs, `failed` = missing and errored runs, `completed` = all runs."
+  },
+  {
+   "id": "T1-F09",
+   "objective": "Dag scheduling",
+   "front": "Catchup vs backfill",
+   "back": "Catchup: automatic Dag setting. Backfill: requested by a person for a date range; works with `catchup=False`."
+  },
+  {
+   "id": "T1-F10",
+   "objective": "Dag scheduling",
+   "front": "Which runs have `logical_date=None`?",
+   "back": "Asset-triggered runs and, by default, runs triggered through the REST API."
+  },
+  {
+   "id": "T1-F11",
+   "objective": "Assets",
+   "front": "When is an asset event created?",
+   "back": "When a task with the asset in `outlets` **succeeds**. Also by the REST API, the UI or an `AssetWatcher`."
+  },
+  {
+   "id": "T1-F12",
+   "objective": "Assets",
+   "front": "List of assets in `schedule`",
+   "back": "AND: each must be updated at least once since the last run."
+  },
+  {
+   "id": "T1-F13",
+   "objective": "Assets",
+   "front": "Three things `@asset` creates",
+   "back": "An asset, a Dag and a task, all with the function's name."
+  },
+  {
+   "id": "T1-F14",
+   "objective": "Assets",
+   "front": "Read the last extra of an asset",
+   "back": "`@task(inlets=[a])`, then `inlet_events[a][-1].extra`."
+  },
+  {
+   "id": "T1-F15",
+   "objective": "Assets",
+   "front": "AssetAlias in one sentence",
+   "back": "A placeholder in `outlets`; the task adds the real asset at run time."
+  },
+  {
+   "id": "T1-F16",
+   "objective": "Assets",
+   "front": "`batch_asset_events` (3.4)",
+   "back": "`False` by default: one run per event for a single asset or OR. AND conditions still batch. Before 3.4 events were consumed together."
+  }
+ ]
+}

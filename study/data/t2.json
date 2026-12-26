@@ -1,0 +1,507 @@
+{
+ "domain": "T2",
+ "title": "TaskFlow, XCom, TaskGroups and templating",
+ "weight": 24,
+ "questions": [
+  {
+   "id": "T2-Q01",
+   "objective": "TaskFlow API",
+   "type": "single",
+   "q": "Which tasks can run in this Dag?\n```python\n@dag(schedule=None)\ndef demo():\n    @task\n    def is_ready():\n        return False\n\n    if is_ready():\n        EmptyOperator(task_id=\"go\")\n    else:\n        EmptyOperator(task_id=\"stop\")\ndemo()\n```",
+   "options": [
+    "Only `is_ready`",
+    "`is_ready`, `go` and `stop`",
+    "`is_ready` and `stop`",
+    "`is_ready` and `go`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "The `if` runs while the file is parsed. `is_ready()` returns an `XComArg` object, which is always true, so only `go` is created. The value `False` is known later. Use `@task.branch` for a decision at run time.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/taskflow.html"
+  },
+  {
+   "id": "T2-Q02",
+   "objective": "TaskFlow API",
+   "type": "single",
+   "q": "What does calling a `@task` function inside a Dag return?",
+   "options": [
+    "The task instance of the current run",
+    "A string with the id of the new task",
+    "The value that the function returns",
+    "An `XComArg`, a reference to the future result"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "While the Dag is parsed nothing is executed, so you get a reference. The real value is loaded when a downstream task runs. It is neither a task instance nor a string.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/taskflow.html"
+  },
+  {
+   "id": "T2-Q03",
+   "objective": "TaskFlow API",
+   "type": "single",
+   "q": "The same `@task` function `load` is called three times in a Dag with no override. What are the task ids?",
+   "options": [
+    "`load`, `load__1`, `load__2`",
+    "`load_1`, `load_2`, `load_3`",
+    "`load`, and an error for the second call",
+    "`load__0`, `load__1`, `load__2`"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "TaskFlow adds a double underscore and a number to repeated names; the first keeps its name. A duplicate-id error happens with classic operators, not here.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/taskflow.html"
+  },
+  {
+   "id": "T2-Q04",
+   "objective": "TaskFlow API",
+   "type": "single",
+   "q": "How do you give one call of the task function `load` five retries and its own id?",
+   "options": [
+    "`load(data).override(task_id=\"load_big\", retries=5)`",
+    "`load.partial(task_id=\"load_big\", retries=5)(data)`",
+    "`load(data, task_id=\"load_big\", retries=5)`",
+    "`load.override(task_id=\"load_big\", retries=5)(data)`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "`override` comes before the call and returns a changed decorator. Arguments of the call itself go to your Python function. `partial` belongs to mapping, and the result of a call is an `XComArg`, which cannot be reconfigured.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/taskflow.html"
+  },
+  {
+   "id": "T2-Q05",
+   "objective": "TaskFlow API",
+   "type": "single",
+   "q": "What does `show` print for a run with logical date 2026-01-01?\n```python\n@task\ndef show(text):\n    print(text)\n\nshow(\"{{ ds }}\")\n```",
+   "options": [
+    "`2026-01-01`",
+    "`{{ ds }}`",
+    "`{ ds }`",
+    "Nothing, as the task fails"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Plain arguments of a `@task` function are not rendered as templates, so the text arrives as written. The date comes from a parameter `ds=None`. Single braces would come from an f-string.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/taskflow.html"
+  },
+  {
+   "id": "T2-Q06",
+   "objective": "TaskFlow API",
+   "type": "multi",
+   "q": "Which two are correct ways to get the task instance inside a `@task` function? (Select 2)",
+   "options": [
+    "Import `ti` from `airflow.sdk`",
+    "Call `get_current_context()[\"ti\"]`",
+    "Pass `\"{{ ti }}\"` as an argument",
+    "Declare a parameter `ti=None`",
+    "Call `XComArg.ti` on the task's result"
+   ],
+   "answer": [
+    1,
+    3
+   ],
+   "explanation": "Airflow fills parameters with context names, and `get_current_context()` works while a task runs. Templates in arguments are not rendered. `XComArg` has no such attribute, and `airflow.sdk` exports no `ti`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/taskflow.html"
+  },
+  {
+   "id": "T2-Q07",
+   "objective": "XComs",
+   "type": "single",
+   "q": "Which XCom keys does this task push?\n```python\n@task(multiple_outputs=True)\ndef stats():\n    return {\"rows\": 10, \"errors\": 0}\n```",
+   "options": [
+    "`rows` and `errors`",
+    "`return_value`",
+    "`stats`, `rows` and `errors`",
+    "`rows`, `errors` and `return_value`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Each dictionary key becomes an XCom and the complete dictionary is kept under `return_value`. The task's name is never used as a key.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/xcoms.html"
+  },
+  {
+   "id": "T2-Q08",
+   "objective": "XComs",
+   "type": "single",
+   "q": "A task has no `multiple_outputs` argument, but its function is annotated `-> dict[str, int]` and returns `{\"n\": 1}`. What is pushed?",
+   "options": [
+    "Only `return_value`",
+    "Nothing until `multiple_outputs` is set",
+    "Only `n`",
+    "`n` and `return_value`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "A `dict` return annotation switches `multiple_outputs` on. Without the annotation only `return_value` would be pushed.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/taskflow.html"
+  },
+  {
+   "id": "T2-Q09",
+   "objective": "XComs",
+   "type": "single",
+   "q": "In Airflow 3 a task calls `ti.xcom_pull(key=\"path\")`. The key was pushed by an upstream task. What is the result?",
+   "options": [
+    "The latest value of `path` in the whole Dag",
+    "`None`",
+    "An error about the missing `task_ids`",
+    "The value from the upstream task"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Without `task_ids` Airflow 3 looks only at the current task. Airflow 2 searched all tasks. Nothing is raised; you get `None`. Add `task_ids=\"...\"`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/xcoms.html"
+  },
+  {
+   "id": "T2-Q10",
+   "objective": "XComs",
+   "type": "single",
+   "q": "A task pushes an XCom in its first try and then fails. It has `retries=1`. What does the second try see when it pulls its own key?",
+   "options": [
+    "Both values in a list, oldest first",
+    "`None`, as XComs are cleared before a retry",
+    "The value from the first try",
+    "An `XComNotFound` error in the task log"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Airflow removes the task's XComs before the next try so that tries stay independent. No error is raised and no history of values is kept.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/xcoms.html"
+  },
+  {
+   "id": "T2-Q11",
+   "objective": "XComs",
+   "type": "single",
+   "q": "Tasks exchange a table with 5 million rows. What is the best way?",
+   "options": [
+    "Save it to `/tmp` and let the next task read it from there",
+    "Split it into rows and push each one under its own key",
+    "Return the DataFrame and raise the size limit of the database",
+    "Write it to storage and pass the path as an XCom"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "XCom is for small messages. The database would suffer from large values and from millions of small ones. `/tmp` fails when the tasks run on different machines.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html"
+  },
+  {
+   "id": "T2-Q12",
+   "objective": "XComs",
+   "type": "single",
+   "q": "What do you do to store large XCom values in S3 without changing your tasks?",
+   "options": [
+    "Set `multiple_outputs=True` in the `default_args` of the Dag",
+    "Set the outlet of each task to an S3 asset",
+    "Set `[core] xcom_backend` to an object-storage backend",
+    "Set `render_template_as_native_obj=True` on the Dag"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The backend decides where values are stored. `multiple_outputs` only splits dictionaries, assets describe data, and native rendering changes Jinja types. With the object-storage backend also set the threshold, because the default `-1` keeps all values in the database.",
+   "source": "https://airflow.apache.org/docs/apache-airflow-providers-common-io/stable/xcom_backend.html"
+  },
+  {
+   "id": "T2-Q13",
+   "objective": "XComs",
+   "type": "multi",
+   "q": "Which two methods does a custom XCom backend typically override? (Select 2)",
+   "options": [
+    "`render_template`",
+    "`xcom_push`",
+    "`deserialize_value`",
+    "`xcom_pull`",
+    "`serialize_value`"
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "A backend is a subclass of `BaseXCom` that changes how values are written and read. Push and pull are methods of the task instance and stay the same. Template rendering belongs to operators.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/xcoms.html"
+  },
+  {
+   "id": "T2-Q14",
+   "objective": "XComs",
+   "type": "single",
+   "q": "`ti.xcom_pull(task_ids=\"etl.extract\")` returns `None` although `extract` succeeded and is part of the group `etl`. What is a likely reason?",
+   "options": [
+    "The group has `prefix_group_id=False`",
+    "The group id has to be the `key` argument",
+    "XComs cannot leave a TaskGroup",
+    "The group needs `multiple_outputs=True`"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "Without the prefix the task id is just `extract`, and pulling an unknown id gives `None` and no error. XComs know no group borders. The key is unrelated, and groups have no `multiple_outputs`.",
+   "source": "https://www.astronomer.io/docs/learn/task-groups"
+  },
+  {
+   "id": "T2-Q15",
+   "objective": "TaskGroups",
+   "type": "single",
+   "q": "How many retries does each task have?\n```python\nwith DAG(\"d\", default_args={\"retries\": 1}):\n    with TaskGroup(\"g\", default_args={\"retries\": 3}):\n        a = EmptyOperator(task_id=\"a\")\n        b = EmptyOperator(task_id=\"b\", retries=0)\n```",
+   "options": [
+    "a: 1, b: 0",
+    "a: 3, b: 0",
+    "a: 1, b: 1",
+    "a: 3, b: 3"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "The most specific value wins: task argument, then group, then Dag. `a` takes the group's 3. `b` sets its own 0, and 0 is a real value.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T2-Q16",
+   "objective": "TaskGroups",
+   "type": "single",
+   "q": "Task `b` is in the group `inner`, which is in the group `outer`. What is its task id by default?",
+   "options": [
+    "`b`",
+    "`inner.b`",
+    "`outer.inner.b`",
+    "`outer__inner__b`"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "Each group adds its id with a dot. Double underscores appear only when a name is repeated. `b` alone needs `prefix_group_id=False` on both groups.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T2-Q17",
+   "objective": "TaskGroups",
+   "type": "multi",
+   "q": "Which two statements about TaskGroups are correct? (Select 2)",
+   "options": [
+    "A group runs only one task at a time",
+    "A group is stored as a separate child Dag",
+    "A `@task_group` function may return a result to later tasks",
+    "Tasks of a group always run on the same worker",
+    "`start >> group` sets `start` before the group's first tasks"
+   ],
+   "answer": [
+    2,
+    4
+   ],
+   "explanation": "Groups are a way to organise tasks and dependencies. They have no influence on the worker or on parallelism. Separate child Dags were SubDags, which Airflow 3 removed.",
+   "source": "https://www.astronomer.io/docs/learn/task-groups"
+  },
+  {
+   "id": "T2-Q18",
+   "objective": "TaskGroups",
+   "type": "single",
+   "q": "What happens?\n```python\nwith DAG(\"d\"):\n    with TaskGroup(\"g\"):\n        EmptyOperator(task_id=\"a\")\n    with TaskGroup(\"g\"):\n        EmptyOperator(task_id=\"b\")\n```",
+   "options": [
+    "One group `g` with the tasks `a` and `b`",
+    "Two groups named `g` and `g__1`",
+    "The second group replaces the first",
+    "An error, because the group id `g` is used twice"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Group ids must be unique, so parsing raises `DuplicateTaskIdFound`. The `__1` suffix is added for repeated calls of a `@task_group` function, not for `TaskGroup` with default settings. Groups are not merged or replaced.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html"
+  },
+  {
+   "id": "T2-Q19",
+   "objective": "Templating",
+   "type": "single",
+   "q": "Which command runs on 2026-01-01?\n```python\ntable = \"orders\"\nBashOperator(task_id=\"x\", bash_command=f\"load {table} {{ ds }}\")\n```",
+   "options": [
+    "`load orders {{ ds }}`",
+    "`load orders 2026-01-01`",
+    "`load orders { ds }`",
+    "`load {table} 2026-01-01`"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "In an f-string `{{` means one brace, so Jinja sees `{ ds }`, which is plain text. Write four braces on each side to get the date.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/operators.html"
+  },
+  {
+   "id": "T2-Q20",
+   "objective": "Templating",
+   "type": "single",
+   "q": "`BashOperator(task_id=\"run\", bash_command=\"bash /scripts/run.sh\")` fails with `TemplateNotFound`. Why?",
+   "options": [
+    "A value ending in `.sh` is treated as a template file",
+    "The path has to be a connection id",
+    "The script contains no Jinja expression",
+    "The script does not have execute permission"
+   ],
+   "answer": [
+    0
+   ],
+   "explanation": "`.sh` is in the operator's `template_ext`, so Airflow tries to load the whole value as a file. Add a space at the end or use `literal()`. Permissions would give a Bash error, not a Jinja error.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/operators.html"
+  },
+  {
+   "id": "T2-Q21",
+   "objective": "Templating",
+   "type": "single",
+   "q": "`extract` returned `{\"a\": 1}`. A PythonOperator has `op_args=[\"{{ ti.xcom_pull(task_ids='extract') }}\"]`. What type arrives with default settings?",
+   "options": [
+    "`dict`",
+    "`str`",
+    "`list`",
+    "`XComArg`"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "Jinja renders to text, so you get the string `\"{'a': 1}\"`. Set `render_template_as_native_obj=True` on the Dag, or pass `extract.output`, to get the `dict`.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/operators.html"
+  },
+  {
+   "id": "T2-Q22",
+   "objective": "Templating",
+   "type": "single",
+   "q": "Where does Airflow render Jinja in a classic operator?",
+   "options": [
+    "In every argument except `task_id`",
+    "In the fields listed in `params`",
+    "In every string argument",
+    "In the fields listed in `template_fields`"
+   ],
+   "answer": [
+    3
+   ],
+   "explanation": "Each operator class lists its templated fields; others stay as written. `params` are values that you use inside templates.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/operators.html"
+  },
+  {
+   "id": "T2-Q23",
+   "objective": "Templating",
+   "type": "single",
+   "q": "A Dag has `params={\"limit\": 5}` and is triggered with the configuration `{\"limit\": 9}`. What does `{{ params.limit }}` give with default settings?",
+   "options": [
+    "14",
+    "5",
+    "9",
+    "An error for the double value"
+   ],
+   "answer": [
+    2
+   ],
+   "explanation": "The run configuration overrides params (`dag_run_conf_overrides_params` is `True`). The default 5 is used only when nothing is passed. Values are not added together.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/params.html"
+  },
+  {
+   "id": "T2-Q24",
+   "objective": "Templating",
+   "type": "single",
+   "q": "Which expression reads the key `region` of the JSON variable `settings`?",
+   "options": [
+    "`{{ conn.settings.region }}`",
+    "`{{ var.json.settings.region }}`",
+    "`{{ params.settings.region }}`",
+    "`{{ var.value.settings.region }}`"
+   ],
+   "answer": [
+    1
+   ],
+   "explanation": "`var.json` parses the value, `var.value` gives plain text. `conn` is for connections and `params` for Dag params.",
+   "source": "https://airflow.apache.org/docs/apache-airflow/stable/templates-ref.html"
+  }
+ ],
+ "flashcards": [
+  {
+   "id": "T2-F01",
+   "objective": "TaskFlow API",
+   "front": "What does `@task.run_if(cond)` do?",
+   "back": "Runs the task only if `cond(context)` is true; otherwise it is skipped."
+  },
+  {
+   "id": "T2-F02",
+   "objective": "TaskFlow API",
+   "front": "Classic operator result as TaskFlow input",
+   "back": "Use `operator.output`, which is an `XComArg`."
+  },
+  {
+   "id": "T2-F03",
+   "objective": "TaskFlow API",
+   "front": "`@task.bash`",
+   "back": "The function returns a string, which is templated and run as a Bash command."
+  },
+  {
+   "id": "T2-F04",
+   "objective": "XComs",
+   "front": "Default XCom key",
+   "back": "`return_value`."
+  },
+  {
+   "id": "T2-F05",
+   "objective": "XComs",
+   "front": "`xcom_pull(key=\"k\")` without `task_ids` in Airflow 3",
+   "back": "Looks only at the current task. Airflow 2 searched all tasks."
+  },
+  {
+   "id": "T2-F06",
+   "objective": "XComs",
+   "front": "What happens to XComs on retry?",
+   "back": "They are cleared before the next try."
+  },
+  {
+   "id": "T2-F07",
+   "objective": "XComs",
+   "front": "Function returns `None`",
+   "back": "No XCom is stored; a pull gives `None`."
+  },
+  {
+   "id": "T2-F08",
+   "objective": "XComs",
+   "front": "Object-storage backend threshold",
+   "back": "Bytes above which values go to object storage. Default `-1` = all in the database."
+  },
+  {
+   "id": "T2-F09",
+   "objective": "TaskGroups",
+   "front": "Precedence of `default_args`",
+   "back": "Task argument > TaskGroup > Dag."
+  },
+  {
+   "id": "T2-F10",
+   "objective": "TaskGroups",
+   "front": "`prefix_group_id=False`",
+   "back": "Task ids have no group prefix, so they must be unique in the whole Dag."
+  },
+  {
+   "id": "T2-F11",
+   "objective": "Templating",
+   "front": "Jinja in an f-string",
+   "back": "Double every brace: `{{{{ ds }}}}`."
+  },
+  {
+   "id": "T2-F12",
+   "objective": "Templating",
+   "front": "`literal(\"…\")`",
+   "back": "Turns off rendering and template-file lookup for one value."
+  },
+  {
+   "id": "T2-F13",
+   "objective": "Templating",
+   "front": "`render_template_as_native_obj=True`",
+   "back": "Templates give Python objects (`dict`, `int`) and not always strings."
+  },
+  {
+   "id": "T2-F14",
+   "objective": "Templating",
+   "front": "`{{ ds }}` vs `{{ ds_nodash }}`",
+   "back": "`2026-01-01` vs `20260101`."
+  }
+ ]
+}
